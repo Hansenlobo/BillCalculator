@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Electricity Bill Calculator</title>
+
+<style>
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  padding: 16px;
+  background: #f9f9f9;
+}
+
+h1, h2 {
+  text-align: center;
+}
+
+.card {
+  background: white;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 8px;
+  border-bottom: 1px solid #ddd;
+  text-align: center;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  font-size: 16px;
+  margin: 4px 0;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  font-size: 18px;
+  background: #2e7d32;
+  color: white;
+  border: none;
+  border-radius: 8px;
+}
+
+button:hover {
+  background: #256428;
+}
+
+.error {
+  color: red;
+  text-align: center;
+  margin-top: 8px;
+}
+
+.explain {
+  font-size: 14px;
+  color: #444;
+  margin-top: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Electricity Bill Calculator</h1>
+
+<div class="card">
+<h2>Meter Readings</h2>
+<p class="explain">
+Enter last month and this month readings exactly as shown on the meter.
+</p>
+
+<table>
+<tr><th>Meter</th><th>Previous</th><th>Current</th></tr>
+<tr>
+<td>Main</td>
+<td><input id="mainPrev" type="number"></td>
+<td><input id="mainCurr" type="number"></td>
+</tr>
+<tr>
+<td>Room 1</td>
+<td><input id="r1Prev" type="number"></td>
+<td><input id="r1Curr" type="number"></td>
+</tr>
+<tr>
+<td>Room 2</td>
+<td><input id="r2Prev" type="number"></td>
+<td><input id="r2Curr" type="number"></td>
+</tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Electricity Bill</h2>
+<p class="explain">
+Enter the total electricity bill amount for this month.
+</p>
+<input id="billAmount" type="number" placeholder="Total Bill Amount">
+</div>
+
+<button onclick="calculateBill()">Calculate Bill</button>
+<div class="error" id="error"></div>
+
+<div id="result"></div>
+
+<script>
+function calculateBill() {
+  error.textContent = "";
+
+  const mp = +mainPrev.value, mc = +mainCurr.value;
+  const r1p = +r1Prev.value, r1c = +r1Curr.value;
+  const r2p = +r2Prev.value, r2c = +r2Curr.value;
+  const totalBill = +billAmount.value;
+
+  if (mc < mp || r1c < r1p || r2c < r2p) {
+    error.textContent = "Current reading must be higher than previous reading.";
+    return;
+  }
+
+  const mainUse = mc - mp;
+  const r1Use = r1c - r1p;
+  const r2Use = r2c - r2p;
+  const r3Use = mainUse - (r1Use + r2Use);
+
+  if (r3Use < 0) {
+    error.textContent = "Room usage is more than main meter usage.";
+    return;
+  }
+
+  const FREE = 58;
+  const paidUnits = Math.max(0, mainUse - FREE);
+  const unitPrice = paidUnits ? totalBill / paidUnits : 0;
+
+  const rooms = {
+    "Room 1": r1Use,
+    "Room 2": r2Use,
+    "Room 3": r3Use
+  };
+
+  let freeLeft = FREE;
+  let freeUsed = { "Room 1": 0, "Room 2": 0, "Room 3": 0 };
+  let active = Object.keys(rooms);
+
+  while (freeLeft > 0 && active.length) {
+    const share = freeLeft / active.length;
+    active = active.filter(r => {
+      const give = Math.min(rooms[r] - freeUsed[r], share);
+      freeUsed[r] += Math.max(0, give);
+      freeLeft -= Math.max(0, give);
+      return freeUsed[r] < rooms[r];
+    });
+  }
+
+  let html = `
+  <div class="card">
+  <h2>Bill Explanation</h2>
+  <p class="explain">
+  Total units used: <b>${mainUse}</b><br>
+  Free units from electricity board: <b>58</b><br>
+  Units charged: <b>${paidUnits}</b><br>
+  Price per unit: <b>${unitPrice.toFixed(2)}</b>
+  </p>
+  </div>
+
+  <div class="card">
+  <h2>Room-wise Bill</h2>
+  <table>
+  <tr>
+    <th>Room</th>
+    <th>Units Used</th>
+    <th>Free Units</th>
+    <th>Charged Units</th>
+    <th>Amount</th>
+  </tr>
+  `;
+
+  for (let r in rooms) {
+    const charged = Math.max(0, rooms[r] - freeUsed[r]);
+    const amount = charged * unitPrice;
+    html += `
+    <tr>
+      <td>${r}</td>
+      <td>${rooms[r].toFixed(1)}</td>
+      <td>${freeUsed[r].toFixed(1)}</td>
+      <td>${charged.toFixed(1)}</td>
+      <td>${amount.toFixed(2)}</td>
+    </tr>`;
+  }
+
+  html += "</table></div>";
+  result.innerHTML = html;
+}
+</script>
+
+</body>
+</html>
